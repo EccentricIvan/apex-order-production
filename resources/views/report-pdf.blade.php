@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>{{ $heading }}</title><style>body{font-family:DejaVu Sans,sans-serif;font-size:10px;color:#143326}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}th{background:#eaf0eb}tr{page-break-inside:avoid}</style>
+<h1>{{ $heading }}</h1><p>Apex Custom Furniture & Commercial Interiors Ltd · {{ $from }} to {{ $to }}</p><table><thead><tr>@foreach($columns as $column)<th>{{ $column }}</th>@endforeach</tr></thead><tbody>
+@forelse($rows as $row)<tr>@foreach($row as $cell)<td>{{ $cell }}</td>@endforeach</tr>@empty<tr><td colspan="{{ count($columns) }}">No results in this date range.</td></tr>@endforelse
+</tbody></table></html>
