@@ -6,7 +6,7 @@
 @auth
 @php($role = auth()->user()->role)
 <aside class="sidebar">
-<a class="brand" href="/"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></a>
+<a class="brand" href="/"><x-brand /></a>
 <nav aria-label="Main navigation">
 <span class="nav-label">Workspace</span>
 <a @class(['selected'=>request()->is('/')]) href="/">Overview</a>

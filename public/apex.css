@@ -134,3 +134,5 @@ body.signed-out{background-image:linear-gradient(rgba(248,244,232,.6),rgba(248,2
 /* clearer sidebar photo */
 .sidebar{background-image:linear-gradient(180deg,rgba(35,110,78,.62),rgba(14,52,36,.72)),url('/images/lobby3.jpg');background-size:cover;background-position:center}
 .sidebar .brand,.sidebar nav a,.sidebar .profile{text-shadow:0 1px 10px rgba(0,0,0,.45)}
+/* ---- Furniture brand mark ---- */
+.mark svg{width:20px;height:20px;display:block}
