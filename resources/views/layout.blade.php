@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>@yield('title','Workspace') · Apex</title><link rel="stylesheet" href="{{ asset('apex.css') }}?v={{ filemtime(public_path('apex.css')) }}">@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>@yield('title','Workspace') · Apex</title><link rel="icon" type="image/svg+xml" href="{{ asset('images/apex-mark.svg') }}"><link rel="stylesheet" href="{{ asset('apex.css') }}?v={{ filemtime(public_path('apex.css')) }}">@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
 @php($pageBg = trim($__env->yieldContent('bg')) ?: 'lobby.jpg')
 <body class="{{ auth()->check() ? 'workspace' : 'signed-out' }}" style="--page-bg:url('{{ asset('images/'.$pageBg) }}')">
 @auth
