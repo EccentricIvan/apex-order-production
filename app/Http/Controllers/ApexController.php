@@ -213,6 +213,32 @@ class ApexController extends Controller
         return redirect('/orders/'.$orderId)->with('success', 'Order saved.');
     }
 
+    public function deleteOrder(int $id)
+    {
+        $this->role('admin', 'sales');
+        $revisionPaths = [];
+        $this->workshop->write(function () use ($id, &$revisionPaths) {
+            $order = $this->order($id);
+            Workshop::require($order->stage === 'Design Review', 'order', 'Only orders still in Design Review can be cancelled.');
+            Workshop::require(! DB::table('invoices')->where('order_id', $id)->exists(), 'order', 'An invoiced order cannot be deleted.');
+
+            foreach (DB::table('order_material')->where('order_id', $id)->get() as $line) {
+                DB::table('materials')->where('id', $line->material_id)->increment('stock', $line->quantity);
+            }
+            $revisionPaths = DB::table('revisions')->where('order_id', $id)->pluck('path')->all();
+            DB::table('revisions')->where('order_id', $id)->delete();
+            DB::table('production_assignments')->where('order_id', $id)->delete();
+            DB::table('order_material')->where('order_id', $id)->delete();
+            DB::table('orders')->where('id', $id)->delete();
+        });
+
+        foreach ($revisionPaths as $path) {
+            Storage::disk('local')->delete($path);
+        }
+
+        return redirect('/orders')->with('success', 'Order cancelled and allocated stock returned to inventory.');
+    }
+
     public function availability(Request $request)
     {
         $this->role('admin', 'sales');

@@ -1,12 +1,19 @@
 <?php
 
 use App\Http\Controllers\ApexController as Apex;
+use App\Http\Controllers\AuthFlowController;
 use App\Http\Middleware\ActiveAccount;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'login')->name('login');
     Route::post('/login', [Apex::class, 'login'])->middleware('throttle:8,1');
+    Route::view('/register', 'register')->name('register');
+    Route::post('/register', [AuthFlowController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
+    Route::view('/forgot-password', 'forgot-password')->name('password.request');
+    Route::post('/forgot-password', [AuthFlowController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', fn (\Illuminate\Http\Request $request) => view('reset-password', ['request' => $request]))->name('password.reset');
+    Route::post('/reset-password', [AuthFlowController::class, 'resetPassword'])->middleware('throttle:5,1')->name('password.update');
 });
 Route::middleware('auth')->post('/logout', [Apex::class, 'logout']);
 Route::middleware(['auth', ActiveAccount::class])->group(function () {
@@ -17,6 +24,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/orders/{id}', [Apex::class, 'showOrder'])->whereNumber('id');
     Route::get('/orders/{id}/edit', [Apex::class, 'orderForm'])->whereNumber('id');
     Route::put('/orders/{id}', [Apex::class, 'saveOrder'])->whereNumber('id');
+    Route::delete('/orders/{id}', [Apex::class, 'deleteOrder'])->whereNumber('id');
     Route::post('/orders/{id}/stage', [Apex::class, 'stage'])->whereNumber('id');
     Route::post('/orders/{id}/revisions', [Apex::class, 'revision'])->whereNumber('id');
     Route::get('/orders/{id}/specifications', [Apex::class, 'specifications'])->whereNumber('id');

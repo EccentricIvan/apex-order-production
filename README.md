@@ -38,3 +38,24 @@ A production schedule contains one or more assignments. Each assignment reserves
 ```powershell
 php artisan test
 ```
+
+## Authentication and data architecture notes
+
+- Public registration creates **client** accounts only. Internal roles (administrator, sales, designer, craftsman, and accountant) must be provisioned by an administrator.
+- Password reset uses Laravel's password broker and the `password_reset_tokens` table. Configure `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` in `.env` before using password-reset emails outside local development. The default `MAIL_MAILER=log` writes reset links to the application log and is intended for local testing.
+- Eloquent models are provided for users, categories, materials, orders, production assignments, design revisions, invoices, and payments. The order workflow continues to use the existing transaction-oriented workshop service for stock and scheduling invariants.
+- Reusable anonymous Blade components are available as `<x-alert>`, `<x-status-badge>`, `<x-action-button>`, and `<x-dynamic-card>`.
+
+## Verification
+
+Run the automated suite after installing dependencies:
+
+```bash
+php artisan test
+```
+
+The project archive does not include `vendor/`; run `composer install` before executing Laravel tests or Artisan commands.
+
+### Order cancellation
+
+Administrators and sales staff can cancel an order only while it remains in **Design Review** and has no invoice. Cancellation runs as one guarded transaction, removes its schedule and design revisions, and returns allocated materials to stock. Orders that have progressed into approval/production or entered billing are retained as business records.

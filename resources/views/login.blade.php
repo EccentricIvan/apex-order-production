@@ -7,5 +7,5 @@
 <h2>Sign in</h2>
 <label>Email address<input type="email" name="email" value="{{ old('email') }}" autocomplete="username" required autofocus></label>
 <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
-<button class="button">Sign in</button></form></section>
+<button class="button">Sign in</button><p><a href="{{ route('password.request') }}">Forgot your password?</a></p><p>New client? <a href="{{ route('register') }}">Create an account</a></p></form></section>
 @endsection

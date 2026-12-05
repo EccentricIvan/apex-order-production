@@ -25,6 +25,41 @@ class ApexWorkflowTest extends TestCase
         return User::where('role', $role)->firstOrFail();
     }
 
+    public function test_public_registration_creates_a_client_account_only(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'New Client',
+            'email' => 'new.client@example.test',
+            'company' => 'New Client Ltd',
+            'phone' => '+256700000000',
+            'password' => 'StrongClientPass123',
+            'password_confirmation' => 'StrongClientPass123',
+        ]);
+
+        $response->assertRedirect('/');
+        $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'email' => 'new.client@example.test',
+            'role' => 'client',
+            'company' => 'New Client Ltd',
+        ]);
+    }
+
+    public function test_eloquent_models_expose_core_order_relationships(): void
+    {
+        $order = \App\Models\Order::with(['client', 'salesPerson', 'designer', 'craftsman', 'category', 'materials', 'productionAssignments', 'revisions', 'invoice.payments'])->findOrFail(1);
+
+        $this->assertSame('client', $order->client->role);
+        $this->assertSame('sales', $order->salesPerson->role);
+        $this->assertSame('designer', $order->designer->role);
+        $this->assertSame('craftsman', $order->craftsman->role);
+        $this->assertNotNull($order->category);
+        $this->assertCount(1, $order->materials);
+        $this->assertCount(1, $order->productionAssignments);
+        $this->assertNotNull($order->invoice);
+        $this->assertCount(1, $order->invoice->payments);
+    }
+
     public function test_login_and_role_scoped_pages(): void
     {
         $this->get('/orders')->assertRedirect('/login');
@@ -40,6 +75,28 @@ class ApexWorkflowTest extends TestCase
         $this->get('/billing/invoice/1')->assertNotFound();
         $this->get('/directory/clients')->assertForbidden();
         $this->get('/availability')->assertForbidden();
+    }
+
+    public function test_uninvoiced_design_review_order_can_be_cancelled_and_stock_is_restored(): void
+    {
+        $this->actingAs($this->user('admin'));
+
+        $this->delete('/orders/1')->assertSessionHasErrors('order');
+        $this->assertDatabaseHas('orders', ['id' => 1]);
+
+        $this->delete('/orders/2')->assertRedirect('/orders')->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('orders', ['id' => 2]);
+        $this->assertDatabaseMissing('production_assignments', ['order_id' => 2]);
+        $this->assertDatabaseMissing('order_material', ['order_id' => 2]);
+        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 28]);
+    }
+
+    public function test_sales_cannot_cancel_an_order_after_design_approval(): void
+    {
+        DB::table('orders')->where('id', 2)->update(['stage' => 'Design Approved']);
+        $this->actingAs($this->user('sales'));
+        $this->delete('/orders/2')->assertSessionHasErrors('order');
+        $this->assertDatabaseHas('orders', ['id' => 2, 'stage' => 'Design Approved']);
     }
 
     public function test_live_capacity_and_stock_are_enforced_when_saving(): void

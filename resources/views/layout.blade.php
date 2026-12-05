@@ -24,8 +24,9 @@
 </aside>
 @endauth
 <main>
-@if($errors->any())<div class="alert" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-@if(session('success'))<div class="notice" role="status">{{ session('success') }}</div>@endif
+@if($errors->any())<x-alert type="error"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></x-alert>@endif
+@if(session('success'))<x-alert>{{ session('success') }}</x-alert>@endif
+@if(session('error'))<x-alert type="error">{{ session('error') }}</x-alert>@endif
 @yield('content')
 </main>
 </body>

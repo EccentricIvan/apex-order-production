@@ -8,8 +8,15 @@ $position = array_search($order->stage,$stages,true);
 $next = $stages[$position+1] ?? null;
 @endphp
 <header class="section-head"><div><a href="/orders">← Orders</a><span class="eyebrow">{{ $order->number }}</span><h1>{{ $order->title }}</h1></div>
-@if(in_array($role,['admin','sales']) && $position < 2)<a class="button secondary" href="/orders/{{ $order->id }}/edit">Edit order</a>@endif</header>
-<section class="panel"><div class="section-head compact"><h2>Order details</h2><span class="pill">{{ $order->stage }}</span></div>
+@if(in_array($role,['admin','sales']) && $position < 2)
+<div class="row-actions"><a class="button secondary" href="/orders/{{ $order->id }}/edit">Edit order</a>
+@if($role === 'admin' || $role === 'sales')
+@if($position === 0 && ! $invoice)
+<form method="post" action="/orders/{{ $order->id }}" onsubmit="return confirm('Cancel this order? Allocated stock will be returned and this action cannot be undone.')">@csrf @method('DELETE')<button class="button danger" type="submit">Cancel order</button></form>
+@endif
+@endif
+</div>@endif</header>
+<section class="panel"><div class="section-head compact"><h2>Order details</h2><x-status-badge :status="$order->stage" /></div>
 <dl class="form-grid"><div><dt>Client</dt><dd>{{ $order->client }}</dd></div><div><dt>Category</dt><dd>{{ $order->category }}</dd></div><div><dt>Delivery due</dt><dd>{{ $order->due_date }}</dd></div>
 @if($role !== 'client')
 <div><dt>Designer</dt><dd>{{ $order->designer }}</dd></div>
