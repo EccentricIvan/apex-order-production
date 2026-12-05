@@ -34,6 +34,24 @@ class DirectoryController extends Controller
         };
     }
 
+    public function client(int $id)
+    {
+        $client = DB::table('users')->where('id', $id)->where('role', 'client')->first() ?? abort(404);
+        $orders = DB::table('orders')->join('categories', 'categories.id', '=', 'orders.category_id')
+            ->join('users as designers', 'designers.id', '=', 'orders.designer_id')
+            ->where('orders.client_id', $id)->orderByDesc('orders.id')
+            ->select('orders.*', 'categories.name as category', 'designers.name as designer')->get();
+        $invoices = DB::table('invoices')->join('orders', 'orders.id', '=', 'invoices.order_id')
+            ->where('orders.client_id', $id)->orderByDesc('invoices.id')
+            ->select('invoices.*', 'orders.number')
+            ->selectRaw('(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payments.invoice_id = invoices.id) as paid')->get();
+        $payments = DB::table('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
+            ->join('orders', 'orders.id', '=', 'invoices.order_id')
+            ->where('orders.client_id', $id)->orderByDesc('payments.paid_on')->select('payments.*')->get();
+
+        return view('client-detail', compact('client', 'orders', 'invoices', 'payments'));
+    }
+
     public function save(SaveDirectoryRequest $request, string $section, ?int $id = null)
     {
         $person = in_array($section, ['clients', 'employees']);

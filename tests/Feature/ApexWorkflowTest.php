@@ -208,6 +208,17 @@ class ApexWorkflowTest extends TestCase
         $this->actingAs($this->user('sales'))->delete('/directory/materials/3')->assertForbidden();
     }
 
+    public function test_client_detail_page_shows_orders_and_billing(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $clientId = $this->user('client')->id;
+
+        $this->get('/directory/clients/'.$clientId)->assertOk()
+            ->assertSee('APX-DEMO-001')->assertSee('DEMO-DEP-001')->assertSee('Northline Partners');
+        $this->get('/directory/clients/'.$this->user('sales')->id)->assertNotFound();
+        $this->actingAs($this->user('sales'))->get('/directory/clients/'.$clientId)->assertForbidden();
+    }
+
     public function test_billing_balance_and_exports(): void
     {
         $this->actingAs($this->user('accountant'));

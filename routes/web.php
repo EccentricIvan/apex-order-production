@@ -55,6 +55,7 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
 
     // Administration directory.
     Route::middleware('role:admin')->group(function () {
+        Route::get('/directory/clients/{id}', [DirectoryController::class, 'client'])->whereNumber('id')->name('directory.client');
         Route::get('/directory/{section}', [DirectoryController::class, 'show'])->whereIn('section', ['clients', 'employees', 'categories', 'materials'])->name('directory.show');
         Route::post('/directory/{section}/{id?}', [DirectoryController::class, 'save'])->whereIn('section', ['clients', 'employees', 'categories', 'materials'])->whereNumber('id')->name('directory.save');
         Route::delete('/directory/{section}/{id}', [DirectoryController::class, 'destroy'])->whereIn('section', ['clients', 'employees', 'categories', 'materials'])->whereNumber('id')->name('directory.destroy');
