@@ -6,19 +6,19 @@ A Laravel 12 application for **Apex Custom Furniture & Commercial Interiors Ltd*
 
 | Sign in | Dashboard |
 | --- | --- |
-| ![Sign in](docs/screenshots/01-sign-in.png) | ![Dashboard](docs/screenshots/02-dashboard.png) |
+| ![Sign in](screenshots/01-sign-in.png) | ![Dashboard](screenshots/02-dashboard.png) |
 
 | Orders | Order detail |
 | --- | --- |
-| ![Orders](docs/screenshots/03-orders.png) | ![Order detail](docs/screenshots/04-order-detail.png) |
+| ![Orders](screenshots/03-orders.png) | ![Order detail](screenshots/04-order-detail.png) |
 
 | Order form | Billing |
 | --- | --- |
-| ![Order form](docs/screenshots/05-order-form.png) | ![Billing](docs/screenshots/06-billing.png) |
+| ![Order form](screenshots/05-order-form.png) | ![Billing](screenshots/06-billing.png) |
 
 | Reports | Directory |
 | --- | --- |
-| ![Reports](docs/screenshots/07-reports.png) | ![Directory](docs/screenshots/08-directory-clients.png) |
+| ![Reports](screenshots/07-reports.png) | ![Directory](screenshots/08-directory-clients.png) |
 
 ## Features
 
