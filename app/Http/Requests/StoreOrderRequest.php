@@ -59,7 +59,7 @@ class StoreOrderRequest extends FormRequest
      */
     public function canSchedule(): bool
     {
-        return ! $this->route('id') || $this->user()->role === 'admin';
+        return ! ($this->route('order') ?? $this->route('id')) || $this->user()->role === 'admin';
     }
 
     private function activeRole(string $role)

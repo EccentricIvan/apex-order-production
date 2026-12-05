@@ -30,16 +30,11 @@ Route::middleware(['auth', ActiveAccount::class])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
 
     // Orders: everyone can browse what their role is allowed to see.
-    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{id}', [OrderController::class, 'show'])->whereNumber('id')->name('orders.show');
+    Route::resource('orders', OrderController::class)->only(['index', 'show'])->whereNumber('order');
 
     // Orders: only administrators and sales managers may change orders.
     Route::middleware('role:admin,sales')->group(function () {
-        Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
-        Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
-        Route::get('/orders/{id}/edit', [OrderController::class, 'edit'])->whereNumber('id')->name('orders.edit');
-        Route::put('/orders/{id}', [OrderController::class, 'update'])->whereNumber('id')->name('orders.update');
-        Route::delete('/orders/{id}', [OrderController::class, 'destroy'])->whereNumber('id')->name('orders.destroy');
+        Route::resource('orders', OrderController::class)->only(['create', 'store', 'edit', 'update', 'destroy'])->whereNumber('order');
     });
 
     Route::middleware('role:admin,designer,craftsman')->group(function () {
