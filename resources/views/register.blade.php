@@ -1,7 +1,8 @@
 @extends('layout')
 @section('title', 'Create client account')
+@section('bg','lobby2.jpg')
 @section('content')
-<section class="login-hero"><span class="brand"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></span><h1>Workspaces built around your business.</h1><p>Create a client account to follow orders, review approved designs and view invoices.</p></section>
+<section class="login-hero"><img class="hero-photo" src="{{ asset('images/hero-interior.jpg') }}" alt="" aria-hidden="true"><span class="brand"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></span><h1>Workspaces built around your business.</h1><p>Create a client account to follow orders, review approved designs and view invoices.</p></section>
 <section class="login-form"><form method="post" action="{{ route('register.store') }}">
     @csrf
     <h2>Create account</h2>

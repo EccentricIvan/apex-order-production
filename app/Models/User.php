@@ -13,6 +13,9 @@ class User extends Authenticatable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
+    /** Every role the application recognises. */
+    public const ROLES = ['admin', 'sales', 'designer', 'craftsman', 'accountant', 'client'];
+
     /**
      * The attributes that are mass assignable.
      *

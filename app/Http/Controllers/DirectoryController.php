@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SaveDirectoryRequest;
 use App\Services\Workshop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 
-trait ApexAdministration
+class DirectoryController extends Controller
 {
-    public function directory(Request $request, string $section)
+    public function __construct(private Workshop $workshop) {}
+
+    public function show(Request $request, string $section)
     {
-        $this->role('admin');
         $table = in_array($section, ['clients', 'employees']) ? 'users' : $section;
         $term = $request->validate(['q' => 'nullable|string|max:100'])['q'] ?? '';
         $query = $this->directoryQuery($section)->when($term, fn ($q) => $q->where('name', 'like', "%{$term}%"));
@@ -33,29 +34,12 @@ trait ApexAdministration
         };
     }
 
-    public function saveDirectory(Request $request, string $section, ?int $id = null)
+    public function save(SaveDirectoryRequest $request, string $section, ?int $id = null)
     {
-        $this->role('admin');
         $person = in_array($section, ['clients', 'employees']);
         $target = $this->directoryQuery($section);
         $existing = $id ? (clone $target)->where('id', $id)->first() ?? abort(404) : null;
-        $name = ['required', 'string', 'max:120'];
-        if (! $person) {
-            $name[] = Rule::unique($section, 'name')->ignore($id);
-        }
-        $rules = ['name' => $name];
-        if ($person) {
-            $rules += ['email' => ['required', 'email', 'max:180', Rule::unique('users', 'email')->ignore($id)],
-                'phone' => 'nullable|string|max:40', 'company' => 'nullable|string|max:120',
-                'password' => [($id ? 'nullable' : 'required'), 'string', 'min:12', 'max:72'], 'disabled' => 'nullable|boolean'];
-        }
-        if ($section === 'employees') {
-            $rules += ['role' => ['required', Rule::in(['sales', 'designer', 'craftsman', 'accountant'])], 'daily_capacity' => 'required|integer|min:1|max:24'];
-        }
-        if ($section === 'materials') {
-            $rules += ['unit' => 'required|string|max:30', 'stock' => 'required|integer|min:0|max:100000000'];
-        }
-        $data = $request->validate($rules);
+        $data = $request->validated();
         $this->workshop->write(function () use ($section, $person, $existing, $id, $data, $target) {
             $values = Arr::except($data, ['password', 'disabled']);
             if ($person) {
@@ -85,5 +69,26 @@ trait ApexAdministration
         });
 
         return redirect('/directory/'.$section)->with('success', 'Record saved.');
+    }
+
+    public function destroy(string $section, int $id)
+    {
+        $target = $this->directoryQuery($section);
+        $record = (clone $target)->where('id', $id)->first() ?? abort(404);
+        $this->workshop->write(function () use ($section, $id, $record, $target) {
+            $inUse = match ($section) {
+                'clients' => DB::table('orders')->where('client_id', $id)->exists(),
+                'employees' => DB::table('orders')->where('sales_id', $id)->orWhere('designer_id', $id)->orWhere('craftsman_id', $id)->exists()
+                    || DB::table('production_assignments')->where('craftsman_id', $id)->exists()
+                    || DB::table('revisions')->where('author_id', $id)->exists(),
+                'categories' => DB::table('orders')->where('category_id', $id)->exists(),
+                'materials' => DB::table('order_material')->where('material_id', $id)->exists(),
+                default => false,
+            };
+            Workshop::require(! $inUse, 'record', 'This record is linked to orders or production history and cannot be removed. Disable the account instead.');
+            $target->where('id', $id)->delete();
+        });
+
+        return redirect('/directory/'.$section)->with('success', $record->name.' removed.');
     }
 }

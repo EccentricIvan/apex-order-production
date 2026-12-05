@@ -106,15 +106,15 @@ class ApexWorkflowTest extends TestCase
         $craft = $this->user('craftsman')->id;
         $data = ['client_id' => $this->user('client')->id, 'designer_id' => $this->user('designer')->id, 'craftsman_id' => $craft, 'category_id' => 1,
             'title' => 'Workshop test', 'specifications' => 'Oak finish', 'production_date' => $date, 'due_date' => $date, 'hours' => 6, 'price' => '445.50', 'materials' => [1 => 3]];
-        $this->getJson('/availability?'.http_build_query(['craftsman' => $craft, 'date' => $date]))->assertOk()->assertJsonPath('hours', 5)->assertJsonPath('stock.1', 32);
+        $this->getJson('/availability?'.http_build_query(['craftsman' => $craft, 'date' => $date]))->assertOk()->assertJsonPath('hours', 5)->assertJsonPath('stock.1', 26);
         $this->post('/orders', $data)->assertSessionHasErrors('hours');
         $this->post('/orders', array_replace($data, ['hours' => 5, 'materials' => [1 => 33]]))->assertSessionHasErrors('materials');
-        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 32]);
+        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 26]);
         $this->post('/orders', array_replace($data, ['hours' => 5]))->assertRedirect('/orders/4');
         $this->assertDatabaseHas('orders', ['title' => 'Workshop test', 'price' => 44550]);
-        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 29]);
+        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 23]);
         $this->actingAs($this->user('admin'))->put('/orders/4', array_replace($data, ['hours' => 5, 'materials' => [1 => 2]]))->assertRedirect('/orders/4');
-        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 30]);
+        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 24]);
     }
 
     public function test_existing_single_bookings_are_carried_over(): void
@@ -156,7 +156,7 @@ class ApexWorkflowTest extends TestCase
         ]]);
         $this->getJson($url)->assertOk()->assertJsonPath('slots.0', 5)->assertJsonPath('slots.1', 5);
         $this->post('/orders', $data)->assertSessionHasErrors('assignments.2.hours');
-        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 32]);
+        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 26]);
         $this->assertDatabaseMissing('orders', ['title' => 'Multi-day installation']);
         $data['assignments'][2]['hours'] = 4;
         $duplicate = $data;
@@ -165,7 +165,7 @@ class ApexWorkflowTest extends TestCase
         $this->post('/orders', array_replace($data, ['due_date' => $first]))->assertSessionHasErrors('assignments.2.production_date');
         $this->post('/orders', $data)->assertRedirect('/orders/4');
         $this->assertSame(3, DB::table('production_assignments')->where('order_id', 4)->count());
-        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 29]);
+        $this->assertDatabaseHas('materials', ['id' => 1, 'stock' => 23]);
         $this->actingAs($crew)->get('/orders/4')->assertOk()->assertSee($second);
         $this->get('/?work_date='.$first)->assertOk()->assertSee('Multi-day installation');
         $this->get('/orders/1')->assertNotFound();
@@ -190,6 +190,22 @@ class ApexWorkflowTest extends TestCase
         $this->actingAs($this->user('craftsman'))->post('/orders/1/stage', ['current_stage' => 'Design Approved'])->assertRedirect();
         $this->post('/orders/1/stage', ['current_stage' => 'Design Approved'])->assertSessionHasErrors('stage');
         $this->assertDatabaseHas('orders', ['id' => 1, 'stage' => 'In Production']);
+    }
+
+    public function test_directory_records_can_be_removed_only_when_unused(): void
+    {
+        $this->actingAs($this->user('admin'));
+
+        $this->delete('/directory/categories/1')->assertSessionHasErrors('record');
+        $this->assertDatabaseHas('categories', ['id' => 1]);
+
+        $this->delete('/directory/materials/1')->assertSessionHasErrors('record');
+        $this->assertDatabaseHas('materials', ['id' => 1]);
+
+        $this->delete('/directory/materials/2')->assertRedirect('/directory/materials')->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('materials', ['id' => 2]);
+
+        $this->actingAs($this->user('sales'))->delete('/directory/materials/3')->assertForbidden();
     }
 
     public function test_billing_balance_and_exports(): void

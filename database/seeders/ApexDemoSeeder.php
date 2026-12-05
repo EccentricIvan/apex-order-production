@@ -12,7 +12,7 @@ class ApexDemoSeeder
         DB::transaction(function () use ($password) {
             $hash = Hash::make($password);
             $users = [];
-            foreach (['admin' => 'Morgan Ellis', 'sales' => 'Jordan West', 'designer' => 'Avery Park', 'craftsman' => 'Riley Bennett', 'accountant' => 'Cameron Patel', 'client' => 'Taylor Brooks'] as $role => $name) {
+            foreach (['admin' => 'Ivan Ssenabulya', 'sales' => 'Jordan West', 'designer' => 'Avery Park', 'craftsman' => 'Riley Bennett', 'accountant' => 'Cameron Patel', 'client' => 'Taylor Brooks'] as $role => $name) {
                 $users[$role] = DB::table('users')->insertGetId(['name' => $name, 'email' => $role.'@example.test', 'role' => $role,
                     'company' => $role === 'client' ? 'Northline Partners' : 'Apex', 'password' => $hash, 'created_at' => now(), 'updated_at' => now()]);
             }
@@ -33,6 +33,8 @@ class ApexDemoSeeder
                     'order_id' => $order, 'craftsman_id' => $users['craftsman'], 'production_date' => $date, 'hours' => 3 + $index,
                 ]);
                 DB::table('order_material')->insert(['order_id' => $order, 'material_id' => $material, 'quantity' => 2]);
+                // Stock tracks unallocated units, so demo reservations must be deducted.
+                DB::table('materials')->where('id', $material)->decrement('stock', 2);
                 if ($index === 0) {
                     $invoice = DB::table('invoices')->insertGetId(['order_id' => $order, 'total' => 250000, 'due_date' => today()->addDays(12)->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
                     DB::table('payments')->insert(['invoice_id' => $invoice, 'amount' => 75000, 'method' => 'Bank transfer', 'reference' => 'DEMO-DEP-001', 'paid_on' => today()->toDateString(), 'created_at' => now(), 'updated_at' => now()]);

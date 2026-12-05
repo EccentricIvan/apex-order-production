@@ -1,7 +1,9 @@
 @extends('layout')
 @section('title',$order ? 'Edit order' : 'New order')
+@section('bg','lobby3.jpg')
 @section('content')
 <header class="section-head"><div><a href="{{ $order ? '/orders/'.$order->id : '/orders' }}">← Back to orders</a><h1>{{ $order ? 'Edit '.$order->number : 'New order' }}</h1></div></header>
+<x-page-photo image="workshop.jpg" caption="Cut, join and finish · the Apex workshop" />
 <form method="post" action="/orders{{ $order ? '/'.$order->id : '' }}" id="order-form">
 @csrf
 @if($order) @method('PUT') @endif

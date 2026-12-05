@@ -9,9 +9,30 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\Validation\ValidationException;
 
 class AuthFlowController extends Controller
 {
+    public function login(Request $request)
+    {
+        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
+        if (! Auth::attempt([...$data, 'disabled_at' => null])) {
+            throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
+        }
+        $request->session()->regenerate();
+
+        return redirect()->intended('/');
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/login');
+    }
+
     /** Public self-registration is deliberately limited to client accounts. */
     public function register(Request $request)
     {

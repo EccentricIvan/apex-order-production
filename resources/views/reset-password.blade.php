@@ -1,7 +1,8 @@
 @extends('layout')
 @section('title', 'Choose a new password')
+@section('bg','frontenac.jpg')
 @section('content')
-<section class="login-hero"><span class="brand"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></span><h1>Choose a new password.</h1><p>Use a strong password you do not use on another service.</p></section>
+<section class="login-hero"><img class="hero-photo" src="{{ asset('images/hero-interior.jpg') }}" alt="" aria-hidden="true"><span class="brand"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></span><h1>Choose a new password.</h1><p>Use a strong password you do not use on another service.</p></section>
 <section class="login-form"><form method="post" action="{{ route('password.update') }}">
     @csrf
     <h2>New password</h2>

@@ -2,107 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesInvoices;
+use App\Http\Controllers\Concerns\ScopesOrders;
+use App\Http\Requests\StoreOrderRequest;
+use App\Http\Requests\UpdateStageRequest;
+use App\Http\Requests\UploadRevisionRequest;
 use App\Services\Exports;
 use App\Services\Workshop;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-class ApexController extends Controller
+class OrderController extends Controller
 {
-    use ApexAdministration, ApexBilling;
-
-    public const ROLES = ['admin', 'sales', 'designer', 'craftsman', 'accountant', 'client'];
-
-    public const MONEY = ['required', 'decimal:0,2', 'numeric', 'min:0.01', 'max:99999999'];
+    use HandlesInvoices, ScopesOrders;
 
     public function __construct(private Workshop $workshop) {}
 
-    private function role(string ...$roles): void
-    {
-        abort_unless(in_array(auth()->user()->role, $roles, true), 403);
-    }
-
-    public function login(Request $request)
-    {
-        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (! Auth::attempt([...$data, 'disabled_at' => null])) {
-            throw ValidationException::withMessages(['email' => 'The email or password is incorrect.']);
-        }
-        $request->session()->regenerate();
-
-        return redirect()->intended('/');
-    }
-
-    public function logout(Request $request)
-    {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect('/login');
-    }
-
-    private function orderQuery()
-    {
-        $user = auth()->user();
-        $query = DB::table('orders')->join('users as clients', 'clients.id', '=', 'orders.client_id')
-            ->join('categories', 'categories.id', '=', 'orders.category_id')
-            ->join('users as designers', 'designers.id', '=', 'orders.designer_id')
-            ->select('orders.*', 'clients.name as client', 'categories.name as category', 'designers.name as designer');
-        if (in_array($user->role, ['client', 'designer'])) {
-            $query->where('orders.'.$user->role.'_id', $user->id);
-        }
-
-        if ($user->role === 'craftsman') {
-            $query->whereExists(fn ($q) => $q->selectRaw('1')->from('production_assignments')
-                ->whereColumn('order_id', 'orders.id')->where('craftsman_id', $user->id));
-        }
-
-        return $query;
-    }
-
-    private function order(int $id)
-    {
-        return $this->orderQuery()->where('orders.id', $id)->first() ?? abort(404);
-    }
-
-    public function dashboard(Request $request)
-    {
-        $orders = $this->orderQuery();
-        $counts = (clone $orders)->select('orders.stage', DB::raw('count(*) as total'))->groupBy('orders.stage')->pluck('total', 'stage');
-        $management = in_array(auth()->user()->role, ['admin', 'accountant']);
-        $unpaid = $management ? $this->invoiceQuery()->whereRaw('invoices.total > '.$this->paidExpression())->count() : null;
-        $trend = $management ? collect(range(5, 0))->map(function ($offset) {
-            $month = now()->startOfMonth()->subMonths($offset);
-
-            return ['month' => $month->format('M Y'), 'total' => DB::table('payments')->whereBetween('paid_on', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()])->sum('amount')];
-        }) : collect();
-        $workDate = $request->validate(['work_date' => 'nullable|date_format:Y-m-d'])['work_date'] ?? today()->toDateString();
-        $role = auth()->user()->role;
-        $agenda = in_array($role, ['admin', 'craftsman']) ? $this->orderQuery()
-            ->join('production_assignments as schedule', 'schedule.order_id', '=', 'orders.id')
-            ->join('users as crew', 'crew.id', '=', 'schedule.craftsman_id')
-            ->where('schedule.production_date', $workDate)
-            ->when($role === 'craftsman', fn ($q) => $q->where('schedule.craftsman_id', auth()->id()))
-            ->addSelect('schedule.hours as planned_hours', 'crew.name as craftsman')
-            ->orderBy('crew.name')->orderBy('orders.id')->paginate(12, ['*'], 'work_page')->withQueryString() : null;
-        $workloads = auth()->user()->role === 'admin' ? DB::table('users')->where('role', 'craftsman')->whereNull('disabled_at')->orderBy('name')->get()->map(function ($person) use ($workDate) {
-            $person->remaining = $this->workshop->availableHours($person->id, $workDate, null);
-
-            return $person;
-        }) : collect();
-
-        return view('dashboard', ['recent' => $orders->latest('orders.id')->limit(6)->get(), 'counts' => $counts,
-            'today' => $this->orderQuery()->whereDate('orders.created_at', today())->count(), 'unpaid' => $unpaid, 'trend' => $trend, 'workloads' => $workloads, 'workDate' => $workDate, 'agenda' => $agenda]);
-    }
-
-    public function orders(Request $request)
+    public function index(Request $request)
     {
         $data = $request->validate(['q' => 'nullable|string|max:100', 'stage' => ['nullable', Rule::in(Workshop::STAGES)]]);
         $term = $data['q'] ?? '';
@@ -113,9 +34,18 @@ class ApexController extends Controller
         return view('orders', ['orders' => $orders->latest('orders.id')->paginate(12)->withQueryString()]);
     }
 
-    public function orderForm(?int $id = null)
+    public function create()
     {
-        $this->role('admin', 'sales');
+        return $this->orderForm(null);
+    }
+
+    public function edit(int $id)
+    {
+        return $this->orderForm($id);
+    }
+
+    private function orderForm(?int $id)
+    {
         $order = $id ? $this->order($id) : null;
         $people = DB::table('users')->whereIn('role', ['client', 'designer', 'craftsman'])->whereNull('disabled_at')->orderBy('name')->get()->groupBy('role');
 
@@ -126,31 +56,21 @@ class ApexController extends Controller
         ]);
     }
 
-    private function activeRole(string $role)
+    public function store(StoreOrderRequest $request)
     {
-        return Rule::exists('users', 'id')->where(fn ($q) => $q->where('role', $role)->whereNull('disabled_at'));
+        return $this->persist($request, null);
     }
 
-    public function saveOrder(Request $request, ?int $id = null)
+    public function update(StoreOrderRequest $request, int $id)
     {
-        $this->role('admin', 'sales');
-        $canSchedule = ! $id || auth()->user()->role === 'admin';
-        $legacy = $canSchedule && ! $request->has('assignments') && $request->hasAny(['craftsman_id', 'production_date', 'hours']);
-        if ($legacy) {
-            $request->merge(['assignments' => [$request->only(['craftsman_id', 'production_date', 'hours'])]]);
-        }
-        $data = $request->validate([
-            'client_id' => ['required', $this->activeRole('client')], 'designer_id' => ['required', $this->activeRole('designer')],
-            'category_id' => 'required|exists:categories,id',
-            'title' => 'required|string|max:160', 'specifications' => 'required|string|max:10000',
-            'due_date' => 'required|date_format:Y-m-d', 'price' => self::MONEY,
-            'assignments' => $canSchedule ? 'required|array|list|min:1|max:50' : 'exclude',
-            'assignments.*' => 'required|array:craftsman_id,production_date,hours',
-            'assignments.*.craftsman_id' => 'required|integer|min:1',
-            'assignments.*.production_date' => 'required|date_format:Y-m-d',
-            'assignments.*.hours' => 'required|integer|min:1|max:24',
-            'materials' => 'required|array', 'materials.*' => 'nullable|integer|min:0|max:1000000',
-        ]);
+        return $this->persist($request, $id);
+    }
+
+    private function persist(StoreOrderRequest $request, ?int $id)
+    {
+        $canSchedule = $request->canSchedule();
+        $legacy = $request->usedLegacyFields();
+        $data = $request->validated();
         $orderId = $this->workshop->write(function () use ($id, $data, $canSchedule, $legacy) {
             $old = $id ? $this->order($id) : null;
             $values = Arr::except($data, ['materials', 'assignments']);
@@ -213,9 +133,23 @@ class ApexController extends Controller
         return redirect('/orders/'.$orderId)->with('success', 'Order saved.');
     }
 
-    public function deleteOrder(int $id)
+    public function show(int $id)
     {
-        $this->role('admin', 'sales');
+        $order = $this->order($id);
+        $client = auth()->user()->role === 'client';
+        $revisions = DB::table('revisions')->where('order_id', $id)->when($client, fn ($q) => $q->whereNotNull('approved_at'))->latest('id')->get();
+        $materials = $client ? collect() : DB::table('order_material')->join('materials', 'materials.id', '=', 'material_id')->where('order_id', $id)->get();
+        $canBill = in_array(auth()->user()->role, ['admin', 'accountant', 'client']);
+        $invoice = $canBill ? $this->invoiceQuery()->where('orders.id', $id)->first() : null;
+        $payments = $invoice ? DB::table('payments')->where('invoice_id', $invoice->id)->latest('paid_on')->paginate(10) : collect();
+
+        $schedule = $client ? collect() : $this->workshop->schedule($id);
+
+        return view('order-show', compact('order', 'revisions', 'materials', 'invoice', 'payments', 'schedule'));
+    }
+
+    public function destroy(int $id)
+    {
         $revisionPaths = [];
         $this->workshop->write(function () use ($id, &$revisionPaths) {
             $order = $this->order($id);
@@ -239,38 +173,9 @@ class ApexController extends Controller
         return redirect('/orders')->with('success', 'Order cancelled and allocated stock returned to inventory.');
     }
 
-    public function availability(Request $request)
+    public function stage(UpdateStageRequest $request, int $id)
     {
-        $this->role('admin', 'sales');
-        $d = $request->validate(['order' => 'nullable|integer', 'craftsman' => 'nullable|integer', 'date' => 'nullable|date_format:Y-m-d',
-            'slots' => 'nullable|array|max:50', 'slots.*.craftsman' => 'required|integer|min:1', 'slots.*.date' => 'required|date_format:Y-m-d']);
-        $id = isset($d['order']) ? $this->order((int) $d['order'])->id : null;
-        $stock = DB::table('materials')->pluck('id')->mapWithKeys(fn ($material) => [$material => $this->workshop->stock($material, $id)]);
-
-        $slots = collect($d['slots'] ?? [])->map(fn ($slot) => $this->workshop->availableHours((int) $slot['craftsman'], $slot['date'], $id));
-
-        return response()->json(['stock' => $stock, 'slots' => $slots, 'hours' => isset($d['date'], $d['craftsman']) ? $this->workshop->availableHours((int) $d['craftsman'], $d['date'], $id) : null]);
-    }
-
-    public function showOrder(int $id)
-    {
-        $order = $this->order($id);
-        $client = auth()->user()->role === 'client';
-        $revisions = DB::table('revisions')->where('order_id', $id)->when($client, fn ($q) => $q->whereNotNull('approved_at'))->latest('id')->get();
-        $materials = $client ? collect() : DB::table('order_material')->join('materials', 'materials.id', '=', 'material_id')->where('order_id', $id)->get();
-        $canBill = in_array(auth()->user()->role, ['admin', 'accountant', 'client']);
-        $invoice = $canBill ? $this->invoiceQuery()->where('orders.id', $id)->first() : null;
-        $payments = $invoice ? DB::table('payments')->where('invoice_id', $invoice->id)->latest('paid_on')->paginate(10) : collect();
-
-        $schedule = $client ? collect() : $this->workshop->schedule($id);
-
-        return view('order-show', compact('order', 'revisions', 'materials', 'invoice', 'payments', 'schedule'));
-    }
-
-    public function stage(Request $request, int $id)
-    {
-        $this->role('admin', 'designer', 'craftsman');
-        $expected = $request->validate(['current_stage' => ['required', Rule::in(Workshop::STAGES)]])['current_stage'];
+        $expected = $request->validated()['current_stage'];
         $this->workshop->write(function () use ($id, $expected) {
             $order = $this->order($id);
             $role = auth()->user()->role;
@@ -289,11 +194,10 @@ class ApexController extends Controller
         return back()->with('success', 'Production stage updated.');
     }
 
-    public function revision(Request $request, int $id)
+    public function storeRevision(UploadRevisionRequest $request, int $id)
     {
-        $this->role('admin', 'designer');
         $this->order($id);
-        $data = $request->validate(['design' => 'required|file|mimes:pdf,png,jpg,jpeg|max:10240', 'notes' => 'required|string|max:5000']);
+        $data = $request->validated();
         $path = $data['design']->store('designs', 'local');
         abort_unless($path, 500);
         try {

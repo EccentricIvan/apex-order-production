@@ -1,7 +1,8 @@
 @extends('layout')
 @section('title','Sign in')
+@section('bg','hero-interior.jpg')
 @section('content')
-<section class="login-hero"><span class="brand"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></span><h1>Commercial orders.<br>Made to measure.</h1><p>Orders, workshop production, and client billing in one workspace.</p></section>
+<section class="login-hero"><img class="hero-photo" src="{{ asset('images/hero-interior.jpg') }}" alt="" aria-hidden="true"><span class="brand"><span class="mark">A</span><span>Apex <small>Furniture & Interiors</small></span></span><h1>Commercial orders.<br>Made to measure.</h1><p>Orders, workshop production, and client billing in one workspace.</p></section>
 <section class="login-form"><form method="post" action="/login">
 @csrf
 <h2>Sign in</h2>

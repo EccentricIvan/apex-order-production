@@ -1,5 +1,6 @@
 @extends('layout')
 @section('title',$order->number)
+@section('bg','entrance.jpg')
 @section('content')
 @php
 $role = auth()->user()->role;
@@ -16,6 +17,7 @@ $next = $stages[$position+1] ?? null;
 @endif
 @endif
 </div>@endif</header>
+<x-page-photo image="entrance.jpg" caption="Finished joinery · ready for delivery" />
 <section class="panel"><div class="section-head compact"><h2>Order details</h2><x-status-badge :status="$order->stage" /></div>
 <dl class="form-grid"><div><dt>Client</dt><dd>{{ $order->client }}</dd></div><div><dt>Category</dt><dd>{{ $order->category }}</dd></div><div><dt>Delivery due</dt><dd>{{ $order->due_date }}</dd></div>
 @if($role !== 'client')

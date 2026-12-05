@@ -1,13 +1,23 @@
 @extends('layout')
 @section('title','Overview')
+@section('bg','workshop.jpg')
 @section('content')
 <header class="section-head"><div><span class="eyebrow">{{ now()->format('l, j F Y') }}</span><h1>Overview</h1></div>
-@if(in_array(auth()->user()->role,['admin','sales']))<a class="button" href="/orders/create">New order</a>@endif</header>
+@if(in_array(auth()->user()->role,['admin','sales']))<x-action-button href="/orders/create">New order</x-action-button>@endif</header>
 <div class="metrics">
-<div class="panel"><small>Orders today</small><strong>{{ $today }}</strong></div>
-<div class="panel"><small>Open orders</small><strong>{{ $counts->sum()-$counts->get('Delivered',0) }}</strong></div>
-<div class="panel"><small>In production</small><strong>{{ $counts->get('In Production',0) }}</strong></div>
-@if($unpaid !== null)<div class="panel"><small>Unpaid invoices</small><strong>{{ $unpaid }}</strong></div>@endif
+<x-dynamic-card title="Orders today" :value="$today" />
+<x-dynamic-card title="Open orders" :value="$counts->sum()-$counts->get('Delivered',0)" />
+<x-dynamic-card title="In production" :value="$counts->get('In Production',0)" />
+@if($unpaid !== null)<x-dynamic-card title="Unpaid invoices" :value="$unpaid" />@endif
+</div>
+<section class="workshop-banner">
+<img src="{{ asset('images/workshop.jpg') }}" alt="Craftsman workshop with timber and hand tools">
+<div class="workshop-banner-text"><span class="eyebrow">Inside Apex</span><h2>Made by hand, measured to the millimetre.</h2><p>Every order is built to measure by our craftsmen, from the first sketch to the final polish.</p></div>
+</section>
+<div class="photo-strip">
+<figure><img src="{{ asset('images/lobby.jpg') }}" alt="Lounge seating in a hotel lobby"><figcaption>Lounge seating</figcaption></figure>
+<figure><img src="{{ asset('images/reception.jpg') }}" alt="Custom reception counter"><figcaption>Reception counters</figcaption></figure>
+<figure><img src="{{ asset('images/entrance.jpg') }}" alt="Entrance joinery at dusk"><figcaption>Entrance joinery</figcaption></figure>
 </div>
 <div class="dashboard-grid">
 <section class="panel"><h2>Production pipeline</h2>
@@ -37,5 +47,5 @@
 <div class="table-wrap"><table><thead><tr><th>Craftsman</th><th>Booked hours</th><th>Available hours</th></tr></thead><tbody>
 @foreach($workloads as $person)<tr><td>{{ $person->name }}</td><td>{{ $person->daily_capacity-$person->remaining }}</td><td>{{ $person->remaining }}</td></tr>@endforeach
 </tbody></table></div></section>@endif
-<section class="panel"><div class="section-head compact"><h2>Recent orders</h2><a href="/orders">View all orders</a></div>@include('_orders',['items'=>$recent])</section>
+<section class="panel"><div class="section-head compact"><h2>Recent orders</h2><x-action-button href="/orders" variant="secondary">View all orders</x-action-button></div>@include('_orders',['items'=>$recent])</section>
 @endsection

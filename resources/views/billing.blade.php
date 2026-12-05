@@ -1,7 +1,9 @@
 @extends('layout')
 @section('title','Billing')
+@section('bg','lobby.jpg')
 @section('content')
 <header class="section-head"><h1>Invoices & receipts</h1>@if(auth()->user()->role==='accountant')<a class="button secondary" href="/orders">Find order to invoice</a>@endif</header>
+<x-page-photo image="lobby.jpg" caption="Lounge seating · upholstery and joinery" />
 <section class="panel"><form class="filters">
 <label>Search billing<input name="q" value="{{ request('q') }}" placeholder="Order, client, or payment reference"></label>
 <label>Invoice status<select name="status"><option value="">All statuses</option>@foreach(['paid','unpaid'] as $status)<option value="{{ $status }}" @selected(request('status')===$status)>{{ ucfirst($status) }}</option>@endforeach</select></label>
